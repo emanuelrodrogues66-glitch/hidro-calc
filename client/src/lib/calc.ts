@@ -195,15 +195,27 @@ export function calcJ_mangueira(Q: number, D: number): number {
 }
 
 /**
- * Pressão no REQUINTE (esguicho) em mca
- * Fórmula: hf = 0.0083 × (Q_m3h/3600)² / (D_requinte/1000)⁴
+ * Pressão no REQUINTE (esguicho) em mca — Torricelli no orifício
+ * Fórmula: H = 8 / (π² · g) × Q² / D⁴ ≈ 0.0826 × (Q_m3s)² / (D_requinte/1000)⁴
  * Q: vazão em l/min | D_requinte: diâmetro do orifício do esguicho em mm
+ * Ex.: 70 l/min no requinte de 13 mm (½") ≈ 3,9 mca; 140 l/min no de 14,59 mm ≈ 9,9 mca.
+ * (Corrigido: o coeficiente anterior era 0.0083, 10× menor que o físico.)
  */
+export const COEF_REQUINTE = 8 / (Math.PI * Math.PI * 9.81) // ≈ 0.0826
 export function calcHfRequinte(Q: number, D_requinte: number): number {
   if (Q <= 0 || D_requinte <= 0) return 0
   const Q_m3h = Q * 60 / 1000    // l/min → m³/h
   const Dr    = D_requinte / 1000 // mm → m
-  return 0.0083 * Math.pow(Q_m3h / 3600, 2) / Math.pow(Dr, 4)
+  return COEF_REQUINTE * Math.pow(Q_m3h / 3600, 2) / Math.pow(Dr, 4)
+}
+
+/**
+ * Pressão adotada no esguicho: a maior entre a exigida pela norma (P. mín.)
+ * e a necessária para o requinte descarregar a vazão do trecho.
+ * Ambas se referem ao mesmo ponto (esguicho), por isso NÃO se somam.
+ */
+export function pressaoEsguicho(pressaoMinima: number, pReq: number): number {
+  return Math.max(pressaoMinima || 0, pReq)
 }
 
 /**
@@ -342,10 +354,9 @@ export function calcularResultados(
         pressao_acumulada: pressaoAcumulada,
       })
 
-      // ─ 3. Requinte ─
+      // ─ 3. Requinte ─ (pressão no esguicho: não é perda, substitui a P. mín. se maior)
       const hfReq = calcHfRequinte(vazao, dReq)
-      hfAcumulado += hfReq
-      pressaoAcumulada = hidrante.pressao_minima + hfAcumulado + hEst
+      pressaoAcumulada = pressaoEsguicho(hidrante.pressao_minima, hfReq) + hfAcumulado + hEst
       linhas.push({
         trecho: `${trecho.nome} — Requinte`,
         tipo: 'requinte',
@@ -413,9 +424,14 @@ export function calcularResultados(
     }
 
     const velocidade = calcVelocidade(vazao, dInterno)
-    hfAcumulado += hf
-    // H din. = P.min + Σhf + H.Est do ponto (cota absoluta — não acumular)
-    pressaoAcumulada = hidrante.pressao_minima + hfAcumulado + trecho.altura_estatica
+    if (trecho.tipo_trecho === 'requinte') {
+      // Requinte = pressão no esguicho (não é perda): max(P. mín., P. requinte)
+      pressaoAcumulada = pressaoEsguicho(hidrante.pressao_minima, hf) + hfAcumulado + trecho.altura_estatica
+    } else {
+      hfAcumulado += hf
+      // H din. = P.min + Σhf + H.Est do ponto (cota absoluta — não acumular)
+      pressaoAcumulada = hidrante.pressao_minima + hfAcumulado + trecho.altura_estatica
+    }
 
     linhas.push({
       trecho: trecho.nome,

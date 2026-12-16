@@ -1494,8 +1494,9 @@ export default function Projeto() {
                           const Q2 = (Q1 + Q3) / 2
                           const hidr2 = { ...hidrante, vazao_minima: Q2 / numHid }
                           const hidr3 = { ...hidrante, vazao_minima: Q3 / numHid }
-                          const res2 = trechosDo.length > 0 ? calcularResultados(hidr2, trechosDo) : []
-                          const res3 = trechosDo.length > 0 ? calcularResultados(hidr3, trechosDo) : []
+                          // Pontos 2 e 3 precisam dos trechos vinculados resolvidos, igual ao 1º ponto e ao PDF
+                          const res2 = trechosDo.length > 0 ? calcularResultados(hidr2, resolverTrechos(trechosDo)) : []
+                          const res3 = trechosDo.length > 0 ? calcularResultados(hidr3, resolverTrechos(trechosDo)) : []
                           const H1 = resultados[resultados.length - 1]?.pressao_acumulada ?? 0
                           const H2 = res2[res2.length - 1]?.pressao_acumulada ?? 0
                           const H3 = res3[res3.length - 1]?.pressao_acumulada ?? 0
@@ -1563,7 +1564,8 @@ export default function Projeto() {
                                   {resultados.map((r, i) => {
                                     const r2i = res2[i], r3i = res3[i]
                                     const dn = r.tipo === 'requinte' ? '—' : r.bitola
-                                    const lreal = r.tipo === 'mangueira' ? `${trechosDo[i]?.qtd_lances ?? 1}×${trechosDo[i]?.comprimento_por_lance ?? 15}` : r.comprimento_real.toFixed(2)
+                                    // trechos 'hidrante' geram 3 linhas, então trechosDo[i] não corresponde a resultados[i]: usa o comprimento calculado
+                                    const lreal = r.comprimento_real.toFixed(2)
                                     return (
                                     <tr key={i} className={`border-t border-border/50 ${i % 2 === 0 ? '' : 'bg-muted/20'}`}>
                                       <td className="py-1.5 px-2 font-medium max-w-[120px] truncate">{r.trecho}</td>
